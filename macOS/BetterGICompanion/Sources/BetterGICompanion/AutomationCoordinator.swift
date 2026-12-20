@@ -77,8 +77,15 @@ final class AutomationCoordinator: ObservableObject {
                 guard activeRunID == runID else {
                     break
                 }
-                let actions = try analyzer.detectActions(in: image)
-                await performFirstAllowedAction(in: actions, runID: runID)
+                let analysis = try analyzer.analyze(image: image)
+                await performFirstAllowedAction(in: analysis.actions, runID: runID)
+                if activeRunID == runID && autoPickEnabled && !analysis.pickupPromptDetected {
+                    let recognizedText = analysis.pickupAreaText
+                        .prefix(5)
+                        .joined(separator: ", ")
+                    let detail = recognizedText.isEmpty ? "none" : recognizedText
+                    status = "No pickup F detected. OCR near prompt: \(detail)"
+                }
                 try await Task.sleep(for: .milliseconds(650))
             } catch is CancellationError {
                 break

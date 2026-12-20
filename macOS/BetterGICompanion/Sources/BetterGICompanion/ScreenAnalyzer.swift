@@ -8,10 +8,17 @@ enum GameAction {
     case advanceDialogue
 }
 
+/// Results from a single OCR pass, including text useful for diagnosing missed prompts.
+struct ScreenAnalysis {
+    let actions: [GameAction]
+    let pickupAreaText: [String]
+    let pickupPromptDetected: Bool
+}
+
 /// Detects conservative interaction prompts from the captured game window.
 struct ScreenAnalyzer {
     /// Recognizes the default F pickup prompt and dialogue text in the lower screen.
-    func detectActions(in image: CGImage) throws -> [GameAction] {
+    func analyze(image: CGImage) throws -> ScreenAnalysis {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["en-US", "zh-Hans"]
@@ -19,7 +26,16 @@ struct ScreenAnalyzer {
         try VNImageRequestHandler(cgImage: image).perform([request])
 
         let observations = request.results ?? []
-        let hasPickupPrompt = observations.contains { observation in
+        let pickupAreaObservations = observations.filter { observation in
+            let box = observation.boundingBox
+            return box.midX > 0.40
+                && box.midY > 0.12
+                && box.midY < 0.86
+        }
+        let pickupAreaText = pickupAreaObservations.compactMap {
+            $0.topCandidates(1).first?.string
+        }
+        let hasPickupPrompt = pickupAreaObservations.contains { observation in
             guard let text = observation.topCandidates(1).first?.string else {
                 return false
             }
@@ -28,10 +44,8 @@ struct ScreenAnalyzer {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .uppercased()
             let box = observation.boundingBox
-            return normalizedText == "F"
-                && box.midX > 0.62
-                && box.midY > 0.12
-                && box.midY < 0.86
+            // The interaction prompt in PlayCover captures can sit near the screen center.
+            return normalizedText == "F" && box.midX > 0.40
         }
 
         var actions: [GameAction] = []
@@ -52,6 +66,10 @@ struct ScreenAnalyzer {
             actions.append(.advanceDialogue)
         }
 
-        return actions
+        return ScreenAnalysis(
+            actions: actions,
+            pickupAreaText: pickupAreaText,
+            pickupPromptDetected: hasPickupPrompt
+        )
     }
 }
