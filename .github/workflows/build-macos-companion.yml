@@ -1,0 +1,38 @@
+name: Build macOS Companion
+
+on:
+  push:
+    branches:
+      - "macos/**"
+    paths:
+      - "macOS/**"
+      - ".github/workflows/build-macos-companion.yml"
+  pull_request:
+    paths:
+      - "macOS/**"
+      - ".github/workflows/build-macos-companion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Show Swift toolchain
+        run: swift --version
+
+      - name: Build and package app
+        run: bash macOS/BetterGICompanion/Scripts/package-app.sh
+
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: BetterGICompanion-macos
+          path: macOS/BetterGICompanion/dist/BetterGICompanion.app
+          if-no-files-found: error
