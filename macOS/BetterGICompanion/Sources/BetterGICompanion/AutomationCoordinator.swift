@@ -102,7 +102,7 @@ final class AutomationCoordinator: ObservableObject {
                 guard activeRunID == runID else {
                     return
                 }
-                try await keyboard.press(3)
+                try await keyboard.pressUnideskPickup()
                 guard activeRunID == runID else {
                     return
                 }
@@ -113,14 +113,14 @@ final class AutomationCoordinator: ObservableObject {
                 return
             }
             lastActionDate = Date()
-            status = "Pickup prompt detected; sent F."
+            status = "Pickup prompt detected; sent F through UnideskInput."
         } else if autoDialogueEnabled,
                   actions.contains(where: { if case .advanceDialogue = $0 { true } else { false } }) {
             do {
                 guard activeRunID == runID else {
                     return
                 }
-                try await keyboard.press(49)
+                try await keyboard.pressDialogueAdvance()
                 guard activeRunID == runID else {
                     return
                 }
